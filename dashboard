@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台大食堂 - 營運數據儀表板</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        /* 自定義滾動條 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 115, 0, 0.5); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 115, 0, 0.8); }
+
+        /* 動態背景漸層動畫 */
+        @keyframes gradient-bg {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .animate-bg {
+            background: linear-gradient(-45deg, #a1c4fd, #c2e9fb, #ffecd2, #fcb69f, #a1c4fd);
+            background-size: 400% 400%;
+            animation: gradient-bg 15s ease infinite;
+            background-attachment: fixed;
+        }
+
+        /* 載入動畫 */
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .loading-spinner { animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body class="animate-bg min-h-screen font-sans text-gray-800 pb-12">
+
+    <!-- 頂部導航 -->
+    <header class="sticky top-0 z-40 bg-white/70 backdrop-blur-md shadow-sm mb-8">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <i class="ph-fill ph-chart-line-up text-4xl text-blue-500"></i>
+                <div>
+                    <h1 class="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-500">
+                        台大食堂
+                    </h1>
+                    <p class="text-xs text-gray-500 font-bold tracking-wider">即時營運儀表板</p>
+                </div>
+            </div>
+            <button onclick="fetchData()" id="refresh-btn" class="flex items-center gap-2 px-4 py-2 bg-white rounded-full shadow-md hover:shadow-lg transition-all text-blue-600 font-bold active:scale-95 group border border-blue-100">
+                <i class="ph-bold ph-arrows-clockwise text-xl group-hover:rotate-180 transition-transform duration-500" id="refresh-icon"></i>
+                <span id="refresh-text">手動更新</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4">
+        
+        <!-- 數據統計卡片 (KPI) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- 總營業額 -->
+            <div class="bg-white/80 backdrop-blur-sm rounded-3xl p-6 shadow-lg border border-white/50 relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 text-blue-100 group-hover:text-blue-200 transition-colors duration-300">
+                    <i class="ph-fill ph-coin text-9xl"></i>
+                </div>
+                <div class="relative z-10">
+                    <h2 class="text-gray-500 font-bold text-lg mb-2 flex items-center gap-2">
+                        <i class="ph-duotone ph-money text-blue-500"></i> 累計營業額
+                    </h2>
+                    <div class="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
+                        NT$ <span id="total-revenue">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 總訂單數 -->
+            <div class="bg-white/80 backdrop-blur-sm rounded-3xl p-6 shadow-lg border border-white/50 relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 text-orange-100 group-hover:text-orange-200 transition-colors duration-300">
+                    <i class="ph-fill ph-receipt text-9xl"></i>
+                </div>
+                <div class="relative z-10">
+                    <h2 class="text-gray-500 font-bold text-lg mb-2 flex items-center gap-2">
+                        <i class="ph-duotone ph-list-numbers text-orange-500"></i> 總訂單數量
+                    </h2>
+                    <div class="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-orange-500 to-red-500">
+                        <span id="total-orders">0</span> <span class="text-2xl text-gray-400">筆</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 訂單列表 -->
+        <div class="bg-white/90 backdrop-blur-md rounded-3xl shadow-xl border border-white/50 overflow-hidden">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                    <i class="ph-fill ph-clock-counter-clockwise text-indigo-500"></i> 最新訂單紀錄
+                </h3>
+                <span class="text-sm text-gray-500 font-medium bg-white px-3 py-1 rounded-full shadow-sm" id="last-update-time">
+                    等待資料載入中...
+                </span>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-100/50 text-gray-600 text-sm uppercase tracking-wider">
+                            <th class="p-4 font-bold border-b border-gray-200 w-1/4">訂單時間</th>
+                            <th class="p-4 font-bold border-b border-gray-200 w-2/4">訂單明細</th>
+                            <th class="p-4 font-bold border-b border-gray-200 w-1/4 text-right">總金額</th>
+                        </tr>
+                    </thead>
+                    <tbody id="order-table-body" class="divide-y divide-gray-100">
+                        <!-- 載入中狀態 -->
+                        <tr>
+                            <td colspan="3" class="p-12 text-center text-gray-400">
+                                <i class="ph-bold ph-spinner-gap text-4xl loading-spinner text-blue-500 mx-auto mb-4"></i>
+                                <p class="font-medium">正在從雲端抓取資料...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // 您的 Google Apps Script 網址
+        const scriptURL = 'https://script.google.com/macros/s/AKfycby6CGyfBuvR7vgog2RTrXq0lCD_N0G6NqUnrvBhR7CgYte674tjfqzFRvAa11kU8X0Rpw/exec';
+
+        // 格式化數字 (加入千分位逗號)
+        const formatNumber = (num) => {
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        };
+
+        // 抓取資料函數
+        function fetchData() {
+            const icon = document.getElementById('refresh-icon');
+            const btnText = document.getElementById('refresh-text');
+            const tbody = document.getElementById('order-table-body');
+            
+            // UI 狀態切換為載入中
+            icon.classList.add('loading-spinner');
+            btnText.textContent = "更新中...";
+
+            // 呼叫 API (GET 請求)
+            fetch(scriptURL)
+                .then(response => response.json())
+                .then(data => {
+                    renderDashboard(data);
+                    
+                    // 記錄最後更新時間
+                    const now = new Date();
+                    document.getElementById('last-update-time').textContent = `最後更新: ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+                })
+                .catch(error => {
+                    console.error('Error fetching data:', error);
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="3" class="p-8 text-center text-red-500 font-bold">
+                                <i class="ph-fill ph-warning-circle text-4xl mb-2"></i>
+                                <p>資料載入失敗，請檢查網路連線或確認 Apps Script 是否已部署新版本。</p>
+                            </td>
+                        </tr>
+                    `;
+                })
+                .finally(() => {
+                    // 恢復按鈕狀態
+                    icon.classList.remove('loading-spinner');
+                    btnText.textContent = "手動更新";
+                });
+        }
+
+        // 渲染儀表板數據
+        function renderDashboard(data) {
+            const tbody = document.getElementById('order-table-body');
+            let totalRevenue = 0;
+            
+            if (!data || data.length === 0) {
+                document.getElementById('total-orders').textContent = "0";
+                document.getElementById('total-revenue').textContent = "0";
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="3" class="p-12 text-center text-gray-400 font-medium">
+                            <i class="ph-duotone ph-receipt text-5xl mb-3 opacity-50"></i>
+                            <p>目前還沒有任何訂單紀錄喔！</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // 更新訂單數
+            document.getElementById('total-orders').textContent = formatNumber(data.length);
+
+            // 渲染表格內容並計算總金額
+            tbody.innerHTML = data.map((order, index) => {
+                // 將字串金額轉為數字加總
+                const price = Number(order.total) || 0;
+                totalRevenue += price;
+
+                // 處理明細中的換行符號，轉為 HTML 的 <br> 讓排版更漂亮
+                const formattedDetails = String(order.details).replace(/\n/g, '<br>');
+                
+                // 處理時間格式，如果是 ISO 格式則轉換
+                let formattedTime = order.time;
+                try {
+                    const dateObj = new Date(order.time);
+                    if(!isNaN(dateObj)) {
+                        formattedTime = `${dateObj.getFullYear()}/${(dateObj.getMonth()+1).toString().padStart(2, '0')}/${dateObj.getDate().toString().padStart(2, '0')} ${dateObj.getHours().toString().padStart(2, '0')}:${dateObj.getMinutes().toString().padStart(2, '0')}`;
+                    }
+                } catch(e) {}
+
+                // 新訂單給予微微不同的背景色
+                const rowBg = index === 0 ? 'bg-blue-50/50' : 'hover:bg-gray-50 transition-colors';
+
+                return `
+                    <tr class="${rowBg} group">
+                        <td class="p-4 align-top text-gray-500 font-medium text-sm">
+                            ${formattedTime}
+                            ${index === 0 ? '<span class="ml-2 inline-block px-2 py-0.5 bg-red-100 text-red-600 text-xs font-bold rounded-full animate-pulse">最新</span>' : ''}
+                        </td>
+                        <td class="p-4 align-top text-gray-800 font-bold leading-relaxed">
+                            ${formattedDetails}
+                        </td>
+                        <td class="p-4 align-top text-right font-black text-lg text-blue-600">
+                            NT$ ${formatNumber(price)}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // 更新總營業額
+            document.getElementById('total-revenue').textContent = formatNumber(totalRevenue);
+        }
+
+        // 網頁載入完成時自動抓取一次資料
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchData();
+            
+            // 可以開啟這段註解，讓網頁每 30 秒自動更新一次
+            // setInterval(fetchData, 30000); 
+        });
+
+    </script>
+</body>
+</html>
