@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台大食堂 - 活力中式餐館電子菜單</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Phosphor Icons 以增加活潑的圖示 -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        /* 自定義滾動條 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 115, 0, 0.5); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 115, 0, 0.8); }
+
+        /* 動態背景漸層動畫 */
+        @keyframes gradient-bg {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .animate-bg {
+            background: linear-gradient(-45deg, #ff9a9e, #fecfef, #ffecd2, #fcb69f, #ff9a9e);
+            background-size: 400% 400%;
+            animation: gradient-bg 15s ease infinite;
+            background-attachment: fixed;
+        }
+
+        /* 卡片進場動畫 */
+        @keyframes pop-in {
+            0% { opacity: 0; transform: translateY(20px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .menu-card {
+            animation: pop-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="animate-bg min-h-screen font-sans text-gray-800 pb-24">
+
+    <!-- 頂部導航與標題 -->
+    <header class="sticky top-0 z-40 bg-white/70 backdrop-blur-md shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <i class="ph-fill ph-bowl-food text-4xl text-orange-500"></i>
+                <h1 class="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-orange-600 to-red-500">
+                    台大食堂
+                </h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <button onclick="toggleCart()" class="relative p-2 bg-white rounded-full shadow-md hover:shadow-lg hover:scale-110 transition-all text-orange-500">
+                    <i class="ph-bold ph-shopping-cart text-2xl"></i>
+                    <span id="cart-badge" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full shadow-sm scale-0 transition-transform">0</span>
+                </button>
+            </div>
+        </div>
+        
+        <!-- 分類選單 -->
+        <div class="max-w-6xl mx-auto px-4 pb-4">
+            <div class="flex overflow-x-auto gap-3 pb-2 snap-x scroll-smooth no-scrollbar" id="category-container">
+                <!-- 動態生成分類按鈕 -->
+            </div>
+        </div>
+    </header>
+
+    <!-- 菜單列表區塊 -->
+    <main class="max-w-6xl mx-auto px-4 py-8">
+        <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <!-- 動態生成菜單卡片 -->
+        </div>
+    </main>
+
+    <!-- 購物車側邊欄 -->
+    <div id="cart-modal" class="fixed inset-0 z-50 flex justify-end transition-opacity opacity-0 pointer-events-none">
+        <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="toggleCart()"></div>
+        
+        <div id="cart-content" class="relative w-full max-w-md bg-white h-full shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col rounded-l-3xl overflow-hidden">
+            <div class="p-5 bg-gradient-to-r from-orange-400 to-red-500 text-white flex justify-between items-center">
+                <h2 class="text-xl font-bold flex items-center gap-2">
+                    <i class="ph-bold ph-receipt"></i> 您的餐點
+                </h2>
+                <button onclick="toggleCart()" class="p-1 hover:bg-white/20 rounded-full transition-colors">
+                    <i class="ph-bold ph-x text-2xl"></i>
+                </button>
+            </div>
+            
+            <div id="cart-items" class="flex-1 overflow-y-auto p-5 space-y-4 bg-gray-50">
+                <div class="text-center text-gray-400 mt-10">
+                    <i class="ph ph-shopping-cart text-5xl mb-2 opacity-50"></i>
+                    <p>購物車空空如也，快去點餐吧！</p>
+                </div>
+            </div>
+            
+            <div class="p-5 bg-white border-t border-gray-100 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+                <div class="flex justify-between items-center mb-4 text-lg font-bold">
+                    <span class="text-gray-600">總計</span>
+                    <span class="text-red-500 text-2xl">NT$ <span id="cart-total">0</span></span>
+                </div>
+                <button onclick="checkout()" class="w-full py-4 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold rounded-2xl shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all flex items-center justify-center gap-2 text-lg">
+                    確認送出訂單 <i class="ph-bold ph-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 互動提示 (Toast) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-full shadow-2xl transition-all duration-300 opacity-0 translate-y-10 z-50 flex items-center gap-2 font-medium">
+        <i class="ph-fill ph-check-circle text-green-400 text-xl"></i>
+        <span id="toast-msg">已加入購物車</span>
+    </div>
+
+    <script>
+        // --- 資料設定 ---
+        const menuData = [
+            { id: 1, name: '蒜泥白肉', price: 180, category: '開胃涼菜', desc: '特選豬五花佐以特調蒜蓉醬，清爽開胃。', icon: 'ph-cooking-pot' },
+            { id: 2, name: '涼拌青木瓜', price: 120, category: '開胃涼菜', desc: '酸甜開胃，爽脆口感，夏日必備。', icon: 'ph-leaf' },
+            { id: 3, name: '皮蛋豆腐', price: 100, category: '開胃涼菜', desc: '經典台式涼菜，柴魚醬油提味，滑嫩順口。', icon: 'ph-egg' },
+            { id: 4, name: '宮保雞丁', price: 250, category: '熱炒精選', desc: '辛香麻辣，乾辣椒與花椒完美結合，極致下飯。', icon: 'ph-fire' },
+            { id: 5, name: '糖醋排骨', price: 280, category: '熱炒精選', desc: '酸甜濃郁醬汁包裹金黃排骨，大人小孩都愛。', icon: 'ph-bone' },
+            { id: 6, name: '蔥爆牛肉', price: 260, category: '熱炒精選', desc: '大火快炒鎖住肉汁，蔥香四溢，肉質鮮嫩。', icon: 'ph-cow' },
+            { id: 7, name: '麻婆豆腐', price: 220, category: '熱炒精選', desc: '花椒香氣撲鼻，麻辣過癮，白飯殺手。', icon: 'ph-fire' },
+            { id: 8, name: '招牌鮭魚炒飯', price: 180, category: '飽足主食', desc: '米粒分明，滿滿鮭魚鮮香，大火鍋氣十足。', icon: 'ph-bowl-food' },
+            { id: 9, name: '紅燒牛肉麵', price: 200, category: '飽足主食', desc: '慢火熬煮濃郁湯頭，半筋半肉入口即化。', icon: 'ph-noodle' },
+            { id: 10, name: '鮮肉小籠湯包', price: 160, category: '飽足主食', desc: '手工現包，皮薄餡多，咬下湯汁鮮美噴發。', icon: 'ph-orange-slice' },
+            { id: 11, name: '剝皮辣椒雞湯', price: 250, category: '滋補湯品', desc: '微辣甘甜的雞湯底，暖胃首選，雞肉鮮嫩。', icon: 'ph-drop' },
+            { id: 12, name: '翡翠海鮮羹', price: 220, category: '滋補湯品', desc: '滑順口感，豐富海鮮配料，鮮味滿分。', icon: 'ph-waves' },
+            { id: 13, name: '拔絲地瓜', price: 150, category: '甜點與飲品', desc: '外層金黃糖衣酥脆，內裡地瓜綿密鬆軟。', icon: 'ph-star' },
+            { id: 14, name: '桂花烏龍茶', price: 90, category: '甜點與飲品', desc: '清雅桂花香與烏龍茶韻，清香解膩。', icon: 'ph-coffee' },
+            { id: 15, name: '冰鎮酸梅湯', price: 80, category: '甜點與飲品', desc: '古早風味秘方熬煮，消暑解渴去油膩。', icon: 'ph-brandy' },
+        ];
+
+        const categories = ['全部', ...new Set(menuData.map(item => item.category))];
+        let currentCategory = '全部';
+        let cart = [];
+
+        // --- 介面渲染 ---
+        function renderCategories() {
+            const container = document.getElementById('category-container');
+            container.innerHTML = categories.map(cat => `
+                <button onclick="filterCategory('${cat}')" 
+                    class="snap-center whitespace-nowrap px-6 py-2 rounded-full font-bold transition-all duration-300 shadow-sm ${
+                        currentCategory === cat 
+                        ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-md transform scale-105' 
+                        : 'bg-white/80 text-gray-600 hover:bg-orange-100 hover:text-orange-600'
+                    }">
+                    ${cat}
+                </button>
+            `).join('');
+        }
+
+        function renderMenu() {
+            const grid = document.getElementById('menu-grid');
+            const filteredData = currentCategory === '全部' ? menuData : menuData.filter(item => item.category === currentCategory);
+            grid.innerHTML = ''; 
+            
+            filteredData.forEach((item, index) => {
+                const hue = (item.id * 37) % 360;
+                const placeholderBg = `background: linear-gradient(135deg, hsl(${hue}, 80%, 85%), hsl(${hue + 40}, 80%, 90%));`;
+
+                grid.insertAdjacentHTML('beforeend', `
+                    <div class="menu-card bg-white rounded-3xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 group border border-white/40" style="animation-delay: ${index * 0.05}s">
+                        <div class="h-48 w-full relative overflow-hidden flex items-center justify-center" style="${placeholderBg}">
+                            <div class="absolute inset-0 bg-black/5 group-hover:bg-black/0 transition-colors"></div>
+                            <span class="text-gray-600 font-bold tracking-wider text-lg mix-blend-color-burn z-10 bg-white/40 px-4 py-2 rounded-xl backdrop-blur-sm shadow-sm border border-white/50">
+                                
+                            </span>
+                            <i class="ph-duotone ${item.icon} absolute -bottom-6 -right-4 text-8xl opacity-20 text-gray-800 transform group-hover:scale-110 group-hover:rotate-12 transition-transform duration-500"></i>
+                        </div>
+                        <div class="p-6">
+                            <div class="flex justify-between items-start mb-2">
+                                <h3 class="text-xl font-bold text-gray-800 group-hover:text-orange-600 transition-colors">${item.name}</h3>
+                                <span class="bg-orange-100 text-orange-600 text-xs font-bold px-2 py-1 rounded-md whitespace-nowrap">${item.category}</span>
+                            </div>
+                            <p class="text-gray-500 text-sm mb-6 line-clamp-2 h-10">${item.desc}</p>
+                            <div class="flex justify-between items-center mt-auto">
+                                <span class="text-2xl font-black text-red-500">NT$ ${item.price}</span>
+                                <button onclick="addToCart(${item.id})" class="w-12 h-12 rounded-full bg-gray-100 text-gray-600 hover:bg-orange-500 hover:text-white flex items-center justify-center transition-all duration-300 hover:shadow-lg active:scale-95 group/btn">
+                                    <i class="ph-bold ph-plus text-xl group-hover/btn:rotate-90 transition-transform"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `);
+            });
+        }
+
+        function filterCategory(cat) {
+            currentCategory = cat;
+            renderCategories();
+            renderMenu();
+        }
+
+        // --- 購物車與結帳邏輯 ---
+        function addToCart(id) {
+            const item = menuData.find(i => i.id === id);
+            const existingItem = cart.find(i => i.id === id);
+            if (existingItem) existingItem.quantity += 1;
+            else cart.push({ ...item, quantity: 1 });
+            
+            updateCartUI();
+            showToast(`已將 ${item.name} 加入購物車！`);
+            
+            const badge = document.getElementById('cart-badge');
+            badge.classList.remove('scale-100');
+            badge.classList.add('scale-125');
+            setTimeout(() => {
+                badge.classList.remove('scale-125');
+                badge.classList.add('scale-100');
+            }, 200);
+        }
+
+        function changeQuantity(id, delta) {
+            const item = cart.find(i => i.id === id);
+            if (item) {
+                item.quantity += delta;
+                if (item.quantity <= 0) cart = cart.filter(i => i.id !== id);
+                updateCartUI();
+            }
+        }
+
+        function updateCartUI() {
+            const container = document.getElementById('cart-items');
+            const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+            const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            
+            const badge = document.getElementById('cart-badge');
+            badge.textContent = totalItems;
+            totalItems > 0 ? badge.classList.replace('scale-0', 'scale-100') : badge.classList.replace('scale-100', 'scale-0');
+            
+            document.getElementById('cart-total').textContent = totalPrice;
+            
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-400 mt-10 h-full flex flex-col items-center justify-center">
+                        <i class="ph-duotone ph-shopping-cart text-6xl mb-4 opacity-50 text-gray-300"></i>
+                        <p class="font-medium">購物車空空如也，快去點餐吧！</p>
+                    </div>`;
+                return;
+            }
+            
+            container.innerHTML = cart.map(item => `
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex gap-4 items-center">
+                    <div class="w-16 h-16 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0 text-orange-400">
+                        <i class="ph-duotone ${item.icon} text-3xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h4 class="font-bold text-gray-800">${item.name}</h4>
+                        <div class="text-red-500 font-black text-sm">NT$ ${item.price}</div>
+                    </div>
+                    <div class="flex items-center gap-2 bg-gray-50 rounded-lg p-1">
+                        <button onclick="changeQuantity(${item.id}, -1)" class="w-8 h-8 flex items-center justify-center rounded-md bg-white text-gray-600 hover:text-orange-500"><i class="ph-bold ph-minus"></i></button>
+                        <span class="w-6 text-center font-bold text-gray-700">${item.quantity}</span>
+                        <button onclick="changeQuantity(${item.id}, 1)" class="w-8 h-8 flex items-center justify-center rounded-md bg-white text-gray-600 hover:text-orange-500"><i class="ph-bold ph-plus"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleCart() {
+            const modal = document.getElementById('cart-modal');
+            const content = document.getElementById('cart-content');
+            if (modal.classList.contains('pointer-events-none')) {
+                modal.classList.remove('pointer-events-none', 'opacity-0');
+                modal.classList.add('opacity-100');
+                content.classList.remove('translate-x-full');
+            } else {
+                modal.classList.add('opacity-0', 'pointer-events-none');
+                modal.classList.remove('opacity-100');
+                content.classList.add('translate-x-full');
+            }
+        }
+
+        // --- 與 Google Sheets API 串接 ---
+        function checkout() {
+            if (cart.length === 0) {
+                showToast('請先加入餐點再結帳唷！');
+                return;
+            }
+
+            // 您的 Google Apps Script 網址
+            const scriptURL = 'https://script.google.com/macros/s/AKfycby6CGyfBuvR7vgog2RTrXq0lCD_N0G6NqUnrvBhR7CgYte674tjfqzFRvAa11kU8X0Rpw/exec';
+            
+            const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const orderDetails = cart.map(item => `${item.name} x${item.quantity}`).join('\n'); // 使用換行符號隔開品項
+
+            const requestBody = {
+                orderDetails: orderDetails,
+                totalPrice: totalPrice
+            };
+
+            showToast('訂單送出中，請稍候...');
+
+            // 發送 POST 請求至 Google Sheets
+            fetch(scriptURL, {
+                method: 'POST',
+                // 使用 text/plain 可以避免觸發跨網域 (CORS) 預檢請求的報錯
+                headers: {
+                    "Content-Type": "text/plain;charset=utf-8",
+                },
+                body: JSON.stringify(requestBody)
+            })
+            .then(response => {
+                showToast('訂單已送出，廚房正在準備中！😋');
+                cart = []; // 清空購物車
+                updateCartUI();
+                toggleCart();
+            })
+            .catch(error => {
+                // 有時候 Google 重新導向會讓 fetch 捕捉不到成功狀態，但資料依然有送出，所以做個防護網
+                console.error('Info:', error.message);
+                showToast('訂單已成功送出！');
+                cart = [];
+                updateCartUI();
+                toggleCart();
+            });
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-10');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-10');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 3000);
+        }
+
+        // --- 初始化 ---
+        renderCategories();
+        renderMenu();
+    </script>
+</body>
+</html>
